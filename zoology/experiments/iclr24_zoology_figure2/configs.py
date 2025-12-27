@@ -152,7 +152,7 @@ for input_seq_len, num_kv_pairs in [
                     run_id=f"{sequence_mixer}-seqlen{input_seq_len}-dmodel{d_model}-lr{lr}-kv{num_kv_pairs}",
                     logger=LoggerConfig(
                         project_name="zoology",
-                        entity="hazy-research"
+                        entity="ethanboneh-stanford-university"
                     )
 
                 )

@@ -3,6 +3,7 @@ import random
 from datetime import datetime
 from typing import List, Union
 import pandas as pd
+from pathlib import Path
 
 import torch
 import torch.nn as nn
@@ -33,6 +34,8 @@ class Trainer:
         slice_keys: List[str] = [],
         device: Union[str, int] = "cuda",
         logger: WandbLogger = None,
+        checkpoint_dir: str = None,
+        run_id: str = "default",
     ):
         self.model = model
         self.train_dataloader = train_dataloader
@@ -46,6 +49,8 @@ class Trainer:
         self.learning_rate = learning_rate
         self.weight_decay = weight_decay
         self.slice_keys = slice_keys
+        self.checkpoint_dir = checkpoint_dir
+        self.run_id = run_id
 
     def train_epoch(self, epoch_idx: int):
         self.model.train()
@@ -152,9 +157,11 @@ class Trainer:
         self.scheduler = optim.lr_scheduler.CosineAnnealingLR(
             self.optimizer, T_max=self.max_epochs, eta_min=0.0
         )
+        final_metrics = None
         for epoch_idx in range(self.max_epochs):
             self.train_epoch(epoch_idx)
             metrics = self.test(epoch_idx)
+            final_metrics = metrics
 
             # early stopping
             if (self.early_stopping_metric is not None) and metrics[
@@ -167,6 +174,31 @@ class Trainer:
                 break
 
             self.scheduler.step()
+        
+        # Log final accuracy to wandb summary
+        if final_metrics is not None and self.logger is not None:
+            final_accuracy = final_metrics.get("valid/accuracy", 0.0)
+            self.logger.log_final_accuracy(final_accuracy)
+        
+        # Save the final model checkpoint
+        if self.checkpoint_dir is not None:
+            self.save_checkpoint()
+        
+        return final_metrics
+    
+    def save_checkpoint(self):
+        """Save the model checkpoint to disk."""
+        checkpoint_dir = Path(self.checkpoint_dir)
+        checkpoint_dir.mkdir(parents=True, exist_ok=True)
+        
+        checkpoint_path = checkpoint_dir / f"{self.run_id}.pt"
+        torch.save({
+            'model_state_dict': self.model.state_dict(),
+            'optimizer_state_dict': self.optimizer.state_dict(),
+            'scheduler_state_dict': self.scheduler.state_dict(),
+            'run_id': self.run_id,
+        }, checkpoint_path)
+        print(f"Saved model checkpoint to {checkpoint_path}")
 
 
 def compute_metrics(
@@ -211,6 +243,8 @@ def train(config: TrainConfig):
         slice_keys=config.slice_keys,
         device="cuda" if torch.cuda.is_available() else "cpu",
         logger=logger,
+        checkpoint_dir=config.checkpoint_dir,
+        run_id=config.run_id,
     )
     task.fit()
     logger.finish()

@@ -1,7 +1,7 @@
 import argparse
 from datetime import datetime
 from functools import partial
-from typing import List, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 from pydantic import BaseModel
 
@@ -111,8 +111,8 @@ class ModelConfig(BaseConfig):
 
 class LoggerConfig(BaseConfig):
 
-    project_name: str = None
-    entity: str = None
+    project_name: Optional[str] = None
+    entity: Optional[str] = None
     
 
 class TrainConfig(BaseConfig):
@@ -135,3 +135,4 @@ class TrainConfig(BaseConfig):
     launch_id: str = None
     sweep_id: str = None
     run_id: str = "default"
+    checkpoint_dir: str = None  # Directory to save model checkpoints. If None, models are not saved.
